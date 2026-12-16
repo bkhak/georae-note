@@ -15,7 +15,7 @@
 <style>
 /* 거래수첩 화면 — Apps Script 대시보드와 GitHub Pages 웹앱이 같은 코드를 씁니다.
    색: 짙은 청록(장부) + 가격표 노랑 + 손해 코랄, 글꼴: 시스템 한글 글꼴
-   v1.1 화면 틀(가계부와 같은 방식), v1.2 홈 화면 앱은 화면 높이 고정+본문만 스크롤(우리동과 같은 방식): 머리글 고정, 떠 있는 탭 막대, 아래 창은 실제 보이는 높이(dvh) 안에서만.
+   v1.1 화면 틀(가계부와 같은 방식), v1.2 홈 화면 앱은 화면 높이 고정+본문만 스크롤, v1.3 하단은 탭 막대+오른쪽 ＋ 버튼(우리동과 같은 구성): 머리글 고정, 떠 있는 탭 막대, 아래 창은 실제 보이는 높이(dvh) 안에서만.
    iOS 26 이후 홈 화면 웹 앱이 아래 안전 영역을 실제(34pt)보다 크게 알려 주는 일이 있어 위 64px·아래 34px로 자릅니다. */
 :root{--sat:min(env(safe-area-inset-top,0px),64px);--sab:min(env(safe-area-inset-bottom,0px),34px);--hh:calc(var(--sat) + 58px);--bg:#f3f5f3;--card:#fff;--ink:#14201e;--sub:#5d6b68;--line:#dfe5e2;--brand:#17443f;--brand2:#235f57;--tag:#f6c945;--tagInk:#3a2c00;--good:#1f8a55;--bad:#d2462b;--chip:#e8eeec;--shadow:0 1px 2px rgba(10,30,25,.06),0 4px 14px rgba(10,30,25,.05)}
 @media (prefers-color-scheme:dark){:root{--bg:#0d1514;--card:#16201e;--ink:#e6eeeb;--sub:#94a5a1;--line:#263331;--brand:#7cc7b8;--brand2:#9fd8cb;--tag:#f2c94c;--tagInk:#2b2100;--good:#4cc485;--bad:#ff7a5c;--chip:#1f2b29;--shadow:none}}
@@ -29,7 +29,7 @@ html.lock,html.lock body{overflow:hidden}
    그래서 html·body 높이를 실제 화면 높이(--fh, screen)로 고정하고, 페이지 대신 본문(main)만 스크롤합니다. */
 html.fs,html.fs body{height:var(--fh);overflow:hidden;overscroll-behavior:none}
 html.fs body{position:relative}
-button,.it,.tabs,.chips,.seg{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+button,.it,.tabs,.fab,.chips,.seg{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 a{color:var(--brand2)}
@@ -46,19 +46,25 @@ a{color:var(--brand2)}
 .iconbtn{flex:none;width:40px;height:40px;border-radius:12px;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center}
 .iconbtn svg{width:20px;height:20px}
 .usage{flex:1;font-size:12px;opacity:.85;margin-left:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-main{max-width:760px;margin:0 auto;padding:calc(var(--hh) + 12px) max(14px,env(safe-area-inset-left)) calc(var(--sab) + 104px)}
-.tabs{position:fixed;z-index:30;left:10px;right:10px;bottom:calc(var(--sab) + 8px);max-width:540px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:5px;border-radius:26px;background:rgba(255,255,255,.86);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px);border:1px solid rgba(20,32,30,.08);box-shadow:0 10px 30px rgba(10,30,25,.18),0 1px 3px rgba(10,30,25,.08);transition:transform .22s ease,opacity .22s ease}
-@media (prefers-color-scheme:dark){.tabs{background:rgba(30,42,40,.82);border-color:rgba(255,255,255,.08);box-shadow:0 10px 30px rgba(0,0,0,.5)}}
-.tabs button{border:0;background:none;border-radius:21px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;color:var(--sub);padding:3px 0;min-height:50px}
+main{max-width:760px;margin:0 auto;padding:calc(var(--hh) + 12px) max(14px,env(safe-area-inset-left)) calc(var(--dock-h) + var(--dock-b) + 28px)}
+:root{--dock-h:60px;--dock-b:max(8px,calc(var(--sab) - 14px))}
+/* v1.3 하단: 우리동 실거래 앱과 같은 구성 — 떠 있는 탭 막대(4칸) + 오른쪽 둥근 ＋(기록) 버튼, 홈 막대와의 간격은 안전 영역보다 14px 낮춤 */
+.dock{position:fixed;left:0;right:0;bottom:var(--dock-b);z-index:30;pointer-events:none;transition:transform .22s ease,opacity .22s ease}
+.dock .row{max-width:680px;margin:0 auto;padding:0 12px;display:flex;gap:10px;align-items:center}
+.tabs{flex:1;height:var(--dock-h);border-radius:30px;padding:5px;pointer-events:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:rgba(255,255,255,.88);-webkit-backdrop-filter:saturate(1.8) blur(22px);backdrop-filter:saturate(1.8) blur(22px);border:1px solid var(--line);box-shadow:0 10px 30px rgba(10,30,25,.18),0 1px 3px rgba(10,30,25,.08)}
+@media (prefers-color-scheme:dark){.tabs{background:rgba(30,42,40,.88);border-color:rgba(255,255,255,.08);box-shadow:0 10px 30px rgba(0,0,0,.5)}}
+.tabs button{border:0;background:none;border-radius:25px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;line-height:1.2;color:var(--sub);transition:background .15s,color .15s}
 .tabs button svg{width:22px;height:22px}
 .tabs button.on{color:var(--brand2);font-weight:800;background:var(--chip)}
-.tabs .plus span.p{width:42px;height:28px;border-radius:11px;background:var(--tag);color:var(--tagInk);display:grid;place-items:center}
-.tabs .plus.on{background:none}
-body.noconn .tabs,body.noconn #btnSettings{display:none}
-html.fs .top,html.fs .tabs,html.fs .ptr,html.fs .sheet,html.fs .toast,html.fs .busy{position:absolute}
+.fab{flex:none;width:var(--dock-h);height:var(--dock-h);border-radius:50%;border:0;padding:0;pointer-events:auto;background:var(--tag);color:var(--tagInk);box-shadow:0 10px 26px rgba(160,120,0,.35);display:grid;place-items:center}
+.fab svg{width:26px;height:26px}
+.fab.on{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--brand2),0 10px 26px rgba(160,120,0,.35)}
+.tabs button:active,.fab:active{transform:scale(.95)}
+body.noconn .dock,body.noconn #btnSettings{display:none}
+html.fs .top,html.fs .dock,html.fs .ptr,html.fs .sheet,html.fs .toast,html.fs .busy{position:absolute}
 html.fs main{position:absolute;top:0;left:0;right:0;bottom:0;max-width:none;margin:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:none;padding-left:max(14px,env(safe-area-inset-left),calc(50% - 366px));padding-right:max(14px,env(safe-area-inset-right),calc(50% - 366px))}
 html.fs.lock main{overflow:hidden}
-body.kb .tabs{transform:translateY(calc(100% + 40px));opacity:0;pointer-events:none}
+body.kb .dock{transform:translateY(calc(100% + 40px));opacity:0;pointer-events:none}body.kb .dock .tabs,body.kb .fab{pointer-events:none}
 .ptr{position:fixed;left:50%;top:calc(var(--hh) + 8px);z-index:25;transform:translate(-50%,-60px);opacity:0;background:var(--card);color:var(--sub);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:13px;font-weight:700;box-shadow:var(--shadow);transition:opacity .15s}
 .ptr.on{opacity:1}.ptr.busy{opacity:1;transform:translate(-50%,0)}
 h2{font-size:17px;margin:22px 4px 10px;letter-spacing:-.2px}
@@ -120,13 +126,15 @@ h2 small{font-weight:500;color:var(--sub);font-size:13px;margin-left:6px}
 </style>
 <main id="view"><div class="empty">불러오는 중…</div></main>
 
+<div class="dock"><div class="row">
 <nav class="tabs" id="tabs">
   <button data-tab="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>홈</button>
   <button data-tab="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>목록</button>
-  <button data-tab="add" class="plus"><span class="p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>기록</button>
   <button data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>통계</button>
   <button data-tab="partners"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .8 3.2 2.6 3.6 5.2"/></svg>상대</button>
 </nav>
+<button class="fab" id="fab" data-tab="add" aria-label="기록 추가" title="기록 추가"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+</div></div>
 
 <style>
 .sheet{position:fixed;inset:0;z-index:50;background:rgba(5,15,12,.45);display:flex;align-items:flex-end;justify-content:center}
@@ -144,7 +152,7 @@ html.fs .sheet-card{max-height:calc(var(--fh) - var(--sat) - 14px)}
 .kv dt{color:var(--sub)}.kv dd{margin:0;overflow-wrap:anywhere}
 .bar{height:10px;border-radius:99px;background:var(--chip);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--brand2);border-radius:99px}
-.toast{position:fixed;left:50%;bottom:calc(var(--sab) + 84px);transform:translateX(-50%);z-index:60;background:#14201e;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;box-shadow:0 6px 24px rgba(0,0,0,.25);white-space:pre-line}
+.toast{position:fixed;left:50%;bottom:calc(var(--dock-h) + var(--dock-b) + 14px);transform:translateX(-50%);z-index:60;background:#14201e;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;box-shadow:0 6px 24px rgba(0,0,0,.25);white-space:pre-line}
 .busy{position:fixed;inset:0;z-index:70;background:rgba(5,15,12,.35);display:grid;place-items:center}
 .busy div{background:var(--card);padding:18px 22px;border-radius:16px;text-align:center;box-shadow:var(--shadow);max-width:80vw}
 .spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--brand2);margin:0 auto 8px;animation:sp 0.8s linear infinite}
@@ -356,7 +364,7 @@ function scrollToY(y, smooth) { const el = scroller(); if (smooth && el.scrollTo
 function go(tab, keep) {
   if (keep) scrollMemo[S.tab] = scrollPos();
   S.tab = tab;
-  document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
+  document.querySelectorAll('#tabs button,#fab').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
   render(); scrollToY(keep ? (scrollMemo[tab] || 0) : 0);
 }
 function render() {
@@ -391,7 +399,7 @@ function viewHome() {
     '<div class="tile"><div class="k">이번 달 구매</div><div class="v num">' + thisM.length + '건</div><div class="s num">' + won(thisM.reduce(function (s, x) { return s + x.price + x.extraCost; }, 0)) + '원</div></div></div>' +
     '<div class="qa"><button class="btn tag" data-go="add" data-ai="1">' + ICON_CAM + '캡처·영수증으로 기록</button><button class="btn" data-go="add">직접 기록</button></div>' +
     (selling.length ? '<h2>판매 중<small>' + selling.length + '개</small></h2><div class="card list">' + selling.map(row).join('') + '</div>' : '') +
-    '<h2>최근 기록</h2>' + (recent.length ? '<div class="card list">' + recent.map(row).join('') + '</div>' : '<div class="card empty">아직 기록이 없습니다. 아래 + 기록으로 첫 물건을 적어 보세요.</div>');
+    '<h2>최근 기록</h2>' + (recent.length ? '<div class="card list">' + recent.map(row).join('') + '</div>' : '<div class="card empty">아직 기록이 없습니다. 오른쪽 아래 ＋ 버튼으로 첫 물건을 적어 보세요.</div>');
 }
 
 /* 목록·검색 */
@@ -866,7 +874,7 @@ if (window.visualViewport) window.visualViewport.addEventListener('resize', func
 document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(healFit, 80); });
 
 /* ───────── 이벤트 ───────── */
-document.getElementById('tabs').addEventListener('click', function (e) {
+document.querySelector('.dock').addEventListener('click', function (e) {
   const b = e.target.closest('button[data-tab]'); if (!b) return;
   if (b.dataset.tab === S.tab) { scrollToY(0, true); return; }
   if (b.dataset.tab === 'add' && S.form && S.form.id) { S.form = null; }
