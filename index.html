@@ -15,7 +15,7 @@
 <style>
 /* 거래수첩 화면 — Apps Script 대시보드와 GitHub Pages 웹앱이 같은 코드를 씁니다.
    색: 짙은 청록(장부) + 가격표 노랑 + 손해 코랄, 글꼴: 시스템 한글 글꼴
-   v1.1 화면 틀(가계부와 같은 방식): 머리글 고정, 떠 있는 탭 막대, 아래 창은 실제 보이는 높이(dvh) 안에서만.
+   v1.1 화면 틀(가계부와 같은 방식), v1.2 홈 화면 앱은 화면 높이 고정+본문만 스크롤(우리동과 같은 방식): 머리글 고정, 떠 있는 탭 막대, 아래 창은 실제 보이는 높이(dvh) 안에서만.
    iOS 26 이후 홈 화면 웹 앱이 아래 안전 영역을 실제(34pt)보다 크게 알려 주는 일이 있어 위 64px·아래 34px로 자릅니다. */
 :root{--sat:min(env(safe-area-inset-top,0px),64px);--sab:min(env(safe-area-inset-bottom,0px),34px);--hh:calc(var(--sat) + 58px);--bg:#f3f5f3;--card:#fff;--ink:#14201e;--sub:#5d6b68;--line:#dfe5e2;--brand:#17443f;--brand2:#235f57;--tag:#f6c945;--tagInk:#3a2c00;--good:#1f8a55;--bad:#d2462b;--chip:#e8eeec;--shadow:0 1px 2px rgba(10,30,25,.06),0 4px 14px rgba(10,30,25,.05)}
 @media (prefers-color-scheme:dark){:root{--bg:#0d1514;--card:#16201e;--ink:#e6eeeb;--sub:#94a5a1;--line:#263331;--brand:#7cc7b8;--brand2:#9fd8cb;--tag:#f2c94c;--tagInk:#2b2100;--good:#4cc485;--bad:#ff7a5c;--chip:#1f2b29;--shadow:none}}
@@ -24,6 +24,11 @@ html,body{margin:0;background:var(--bg);color:var(--ink)}
 html{min-height:100%;-webkit-tap-highlight-color:transparent}
 body{min-height:100%;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%;overflow-x:hidden;overflow-x:clip;overscroll-behavior-y:none}
 html.lock,html.lock body{overflow:hidden}
+/* v1.2 홈 화면 앱(html.fs): 우리동·가계부 시작 페이지와 같은 방식.
+   iOS 홈 화면 앱은 창 높이를 상태 막대만큼 짧게 잡아 아래에 빈 띠가 생기고, 내용 길이에 따라 탭 막대 위치가 흔들립니다.
+   그래서 html·body 높이를 실제 화면 높이(--fh, screen)로 고정하고, 페이지 대신 본문(main)만 스크롤합니다. */
+html.fs,html.fs body{height:var(--fh);overflow:hidden;overscroll-behavior:none}
+html.fs body{position:relative}
 button,.it,.tabs,.chips,.seg{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -50,6 +55,9 @@ main{max-width:760px;margin:0 auto;padding:calc(var(--hh) + 12px) max(14px,env(s
 .tabs .plus span.p{width:42px;height:28px;border-radius:11px;background:var(--tag);color:var(--tagInk);display:grid;place-items:center}
 .tabs .plus.on{background:none}
 body.noconn .tabs,body.noconn #btnSettings{display:none}
+html.fs .top,html.fs .tabs,html.fs .ptr,html.fs .sheet,html.fs .toast,html.fs .busy{position:absolute}
+html.fs main{position:absolute;top:0;left:0;right:0;bottom:0;max-width:none;margin:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:none;padding-left:max(14px,env(safe-area-inset-left),calc(50% - 366px));padding-right:max(14px,env(safe-area-inset-right),calc(50% - 366px))}
+html.fs.lock main{overflow:hidden}
 body.kb .tabs{transform:translateY(calc(100% + 40px));opacity:0;pointer-events:none}
 .ptr{position:fixed;left:50%;top:calc(var(--hh) + 8px);z-index:25;transform:translate(-50%,-60px);opacity:0;background:var(--card);color:var(--sub);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:13px;font-weight:700;box-shadow:var(--shadow);transition:opacity .15s}
 .ptr.on{opacity:1}.ptr.busy{opacity:1;transform:translate(-50%,0)}
@@ -129,6 +137,7 @@ h2 small{font-weight:500;color:var(--sub);font-size:13px;margin-left:6px}
 .sheet-head{display:flex;align-items:center;gap:8px;padding:6px 10px 10px 16px}
 .sheet-head b{flex:1;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sheet-head button{flex:none;border:0;background:var(--chip);width:40px;height:40px;border-radius:12px;font-size:22px;line-height:1}
+html.fs .sheet-card{max-height:calc(var(--fh) - var(--sat) - 14px)}
 .sheet-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:14px 14px calc(var(--sab) + 20px)}
 .big{font-size:30px;font-weight:900;letter-spacing:-1px}
 .kv{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:6px 10px;font-size:14px}
@@ -340,11 +349,15 @@ function byId(id) { return S.items.filter(function (x) { return x.id === id; })[
 
 /* ───────── 화면 전환 ───────── */
 const scrollMemo = {};
+// 스크롤 주체: 홈 화면 앱(html.fs)에서는 본문(main), 그 밖에는 페이지
+function scroller() { return document.documentElement.classList.contains('fs') ? document.getElementById('view') : (document.scrollingElement || document.documentElement); }
+function scrollPos() { return scroller().scrollTop || 0; }
+function scrollToY(y, smooth) { const el = scroller(); if (smooth && el.scrollTo) el.scrollTo({ top: y, behavior: 'smooth' }); else el.scrollTop = y; }
 function go(tab, keep) {
-  if (keep) scrollMemo[S.tab] = window.scrollY;
+  if (keep) scrollMemo[S.tab] = scrollPos();
   S.tab = tab;
   document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
-  render(); window.scrollTo(0, keep ? (scrollMemo[tab] || 0) : 0);
+  render(); scrollToY(keep ? (scrollMemo[tab] || 0) : 0);
 }
 function render() {
   const v = { home: viewHome, list: viewList, add: viewAdd, stats: viewStats, partners: viewPartners }[S.tab];
@@ -748,7 +761,7 @@ function openSettings() {
     '<dt>웹 시세 검색</dt><dd>' + (st.webSearch ? '켜짐' : '꺼짐') + '</dd><dt>이번 달 사용</dt><dd class="num">' + u.calls + ' / ' + u.limit + '회 · 약 ' + won(u.krw) + '원 ($' + u.usd + ')</dd>' +
     '<dt>기록</dt><dd>' + S.items.length + '건 · 거래상대 ' + S.partners.length + '명</dd>' +
     (!GAS && c ? '<dt>요청 방식</dt><dd>' + (c.mode === 'get' ? 'GET(이 기기는 POST가 막혀 작은 요청만)' : 'POST') + '</dd>' : '') +
-    (function () { const i = screenInfo(); return '<dt>화면</dt><dd class="small">' + (i.app ? '홈 화면 앱' : (GAS ? 'Apps Script 페이지' : '브라우저 탭')) + ' · 창 ' + i.w + '×' + i.h + ' · 보이는 높이 ' + i.vh + '<br>여백 위 ' + i.et + '→' + i.at + ' · 아래 ' + i.eb + '→' + i.ab + '</dd>'; })() + '</dl>' +
+    (function () { const i = screenInfo(); return '<dt>화면</dt><dd class="small">' + (i.app ? '홈 화면 앱' : (GAS ? 'Apps Script 페이지' : '브라우저 탭')) + ' · 창 ' + i.w + '×' + i.h + ' · 보이는 높이 ' + i.vh + '<br>여백 위 ' + i.et + '→' + i.at + ' · 아래 ' + i.eb + '→' + i.ab + (i.fs ? '<br>화면 맞춤 높이 ' + i.fh + (i.est ? ' · 짐작한 여백: ' + i.est.trim() : '') : '') + '</dd>'; })() + '</dl>' +
     '<div class="note">설정을 바꾸려면 구글 시트의 \'설정\' 탭을 고치세요. 카테고리별 감가율·키워드는 \'카테고리\' 탭, 구매처는 \'구매처\' 탭에서 늘릴 수 있습니다.</div>' +
     '<button class="btn block" id="reload" style="margin-top:12px">새로 불러오기</button>' + (!GAS ? '<button class="btn block danger" id="unlink" style="margin-top:8px">이 기기 연결 해제</button>' : ''));
   $('#sheetBody').onclick = function (e) {
@@ -779,11 +792,11 @@ if (typeof ResizeObserver !== 'undefined') new ResizeObserver(syncHeader).observ
 (function () {
   const ptr = $('#ptr'); let y0 = null, d = 0;
   window.addEventListener('touchstart', function (e) {
-    y0 = window.scrollY <= 0 && $('#sheet').classList.contains('hidden') && e.touches.length === 1 && S.today && !e.target.closest('input,textarea,select') ? e.touches[0].clientY : null; d = 0;
+    y0 = scrollPos() <= 0 && $('#sheet').classList.contains('hidden') && e.touches.length === 1 && S.today && !e.target.closest('input,textarea,select') ? e.touches[0].clientY : null; d = 0;
   }, { passive: true });
   window.addEventListener('touchmove', function (e) {
     if (y0 === null) return; d = e.touches[0].clientY - y0;
-    if (window.scrollY > 0 || d <= 0) { ptr.classList.remove('on'); ptr.style.transform = ''; return; }
+    if (scrollPos() > 0 || d <= 0) { ptr.classList.remove('on'); ptr.style.transform = ''; return; }
     const k = Math.min(d * .5, 80); ptr.classList.add('on'); ptr.style.transform = 'translate(-50%,' + (k - 60) + 'px)';
     ptr.textContent = k >= 60 ? '놓으면 새로고침' : '당겨서 새로고침';
   }, { passive: true });
@@ -797,7 +810,7 @@ if (typeof ResizeObserver !== 'undefined') new ResizeObserver(syncHeader).observ
 
 // 키보드가 올라오면 탭 막대를 잠깐 숨깁니다.
 document.addEventListener('focusin', function (e) { if (e.target.matches('input:not([type=file]):not([type=date]),textarea')) document.body.classList.add('kb'); });
-document.addEventListener('focusout', function () { setTimeout(function () { const a = document.activeElement; if (!a || !a.matches('input,textarea')) document.body.classList.remove('kb'); }, 80); });
+document.addEventListener('focusout', function () { setTimeout(function () { const a = document.activeElement; if (!a || !a.matches('input,textarea')) { document.body.classList.remove('kb'); setTimeout(healFit, 60); } }, 80); });
 
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function standalone() { return window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
@@ -808,13 +821,54 @@ function screenInfo() {
   const cs = getComputedStyle(pr), et = Math.round(parseFloat(cs.paddingTop) || 0), eb = Math.round(parseFloat(cs.paddingBottom) || 0);
   pr.remove();
   const vv = window.visualViewport;
-  return { et: et, eb: eb, at: Math.min(et, 64), ab: Math.min(eb, 34), w: innerWidth, h: innerHeight, vh: vv ? Math.round(vv.height) : innerHeight, app: standalone() };
+  return { et: et, eb: eb, at: Math.min(et, 64), ab: Math.min(eb, 34), w: innerWidth, h: innerHeight, vh: vv ? Math.round(vv.height) : innerHeight, app: standalone(), fs: document.documentElement.classList.contains('fs'), fh: FIT.h, est: FIT.est };
 }
+
+/* 홈 화면 앱 화면 맞추기 (v1.2, 우리동·가계부와 같은 방식)
+ *  1) 실행 직후 안전 영역(상태 막대·홈 막대) 값이 0으로 나오면 기기 크기로 짐작해 채웁니다(다이내믹 아일랜드 59 · 노치 47 · 홈 버튼 20, 아래 34).
+ *  2) 창 높이가 짧게 잡혀도 html·body를 실제 화면 높이(screen)로 고정해 탭 막대를 늘 화면 맨 아래에 붙입니다.
+ * Safari 탭·Apps Script 페이지에서는 보정하지 않습니다. */
+const FIT = { h: 0, est: '' };
+function kbOpen() { return !!(window.visualViewport && window.visualViewport.height < window.innerHeight - 120); }
+function fit() {
+  const R = document.documentElement;
+  const sw = Math.min(screen.width, screen.height), sh = Math.max(screen.width, screen.height);
+  const portrait = window.innerHeight >= window.innerWidth;
+  if (!(IOS && standalone())) { R.classList.remove('fs'); R.style.removeProperty('--fh'); R.style.removeProperty('--sat'); R.style.removeProperty('--sab'); FIT.h = 0; FIT.est = ''; return; }
+  if (kbOpen()) return;                              // 키보드가 떠 있는 동안은 그대로 둠
+  const pr = document.createElement('div');
+  pr.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+  document.body.appendChild(pr);
+  const cs = getComputedStyle(pr), rt = Math.round(parseFloat(cs.paddingTop) || 0), rb = Math.round(parseFloat(cs.paddingBottom) || 0);
+  pr.remove();
+  let t = rt, b = rb; FIT.est = '';
+  if (portrait) {
+    const faceId = sh >= 812;
+    if (t < 20) { t = sh >= 852 ? 59 : (faceId ? 47 : 20); FIT.est += '위 '; }
+    if (b < 10 && faceId) { b = 34; FIT.est += '아래 '; }
+  }
+  if (t !== rt) R.style.setProperty('--sat', Math.min(t, 64) + 'px'); else R.style.removeProperty('--sat');
+  if (b !== rb) R.style.setProperty('--sab', Math.min(b, 34) + 'px'); else R.style.removeProperty('--sab');
+  const h = Math.max(portrait ? sh : sw, window.innerHeight);
+  FIT.h = h; R.style.setProperty('--fh', h + 'px');
+  if (!R.classList.contains('fs')) {               // 처음 켤 때 페이지 스크롤 위치를 본문으로 옮김
+    const y = window.scrollY || 0; R.classList.add('fs'); document.getElementById('view').scrollTop = y;
+  }
+  if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+  syncHeader();
+}
+// 키보드를 닫은 뒤 iOS가 줄어든 화면 크기를 그대로 두는 문제: 한 번 다시 계산
+function healFit() { if (!kbOpen() && (window.scrollY || window.scrollX)) window.scrollTo(0, 0); fit(); }
+fit();
+[300, 1000, 2500].forEach(function (t) { setTimeout(fit, t); });
+['resize', 'orientationchange', 'pageshow'].forEach(function (ev) { window.addEventListener(ev, function () { setTimeout(fit, 80); }); });
+if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { setTimeout(fit, 80); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(healFit, 80); });
 
 /* ───────── 이벤트 ───────── */
 document.getElementById('tabs').addEventListener('click', function (e) {
   const b = e.target.closest('button[data-tab]'); if (!b) return;
-  if (b.dataset.tab === S.tab) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (b.dataset.tab === S.tab) { scrollToY(0, true); return; }
   if (b.dataset.tab === 'add' && S.form && S.form.id) { S.form = null; }
   go(b.dataset.tab, true);
 });
