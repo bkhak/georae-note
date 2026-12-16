@@ -15,7 +15,7 @@
 <style>
 /* 거래수첩 화면 — Apps Script 대시보드와 GitHub Pages 웹앱이 같은 코드를 씁니다.
    색: 짙은 청록(장부) + 가격표 노랑 + 손해 코랄, 글꼴: 시스템 한글 글꼴
-   v1.1 화면 틀(가계부와 같은 방식), v1.2 홈 화면 앱은 화면 높이 고정+본문만 스크롤(우리동과 같은 방식): 머리글 고정, 떠 있는 탭 막대, 아래 창은 실제 보이는 높이(dvh) 안에서만.
+   v1.1 화면 틀(가계부와 같은 방식), v1.2 홈 화면 앱은 화면 높이 고정+본문만 스크롤, v1.3 하단은 탭 막대+오른쪽 ＋ 버튼(우리동과 같은 구성): 머리글 고정, 떠 있는 탭 막대, 아래 창은 실제 보이는 높이(dvh) 안에서만.
    iOS 26 이후 홈 화면 웹 앱이 아래 안전 영역을 실제(34pt)보다 크게 알려 주는 일이 있어 위 64px·아래 34px로 자릅니다. */
 :root{--sat:min(env(safe-area-inset-top,0px),64px);--sab:min(env(safe-area-inset-bottom,0px),34px);--hh:calc(var(--sat) + 58px);--bg:#f3f5f3;--card:#fff;--ink:#14201e;--sub:#5d6b68;--line:#dfe5e2;--brand:#17443f;--brand2:#235f57;--tag:#f6c945;--tagInk:#3a2c00;--good:#1f8a55;--bad:#d2462b;--chip:#e8eeec;--shadow:0 1px 2px rgba(10,30,25,.06),0 4px 14px rgba(10,30,25,.05)}
 @media (prefers-color-scheme:dark){:root{--bg:#0d1514;--card:#16201e;--ink:#e6eeeb;--sub:#94a5a1;--line:#263331;--brand:#7cc7b8;--brand2:#9fd8cb;--tag:#f2c94c;--tagInk:#2b2100;--good:#4cc485;--bad:#ff7a5c;--chip:#1f2b29;--shadow:none}}
@@ -29,7 +29,7 @@ html.lock,html.lock body{overflow:hidden}
    그래서 html·body 높이를 실제 화면 높이(--fh, screen)로 고정하고, 페이지 대신 본문(main)만 스크롤합니다. */
 html.fs,html.fs body{height:var(--fh);overflow:hidden;overscroll-behavior:none}
 html.fs body{position:relative}
-button,.it,.tabs,.chips,.seg{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+button,.it,.tabs,.fab,.chips,.seg{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 a{color:var(--brand2)}
@@ -46,19 +46,25 @@ a{color:var(--brand2)}
 .iconbtn{flex:none;width:40px;height:40px;border-radius:12px;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center}
 .iconbtn svg{width:20px;height:20px}
 .usage{flex:1;font-size:12px;opacity:.85;margin-left:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-main{max-width:760px;margin:0 auto;padding:calc(var(--hh) + 12px) max(14px,env(safe-area-inset-left)) calc(var(--sab) + 104px)}
-.tabs{position:fixed;z-index:30;left:10px;right:10px;bottom:calc(var(--sab) + 8px);max-width:540px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:5px;border-radius:26px;background:rgba(255,255,255,.86);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px);border:1px solid rgba(20,32,30,.08);box-shadow:0 10px 30px rgba(10,30,25,.18),0 1px 3px rgba(10,30,25,.08);transition:transform .22s ease,opacity .22s ease}
-@media (prefers-color-scheme:dark){.tabs{background:rgba(30,42,40,.82);border-color:rgba(255,255,255,.08);box-shadow:0 10px 30px rgba(0,0,0,.5)}}
-.tabs button{border:0;background:none;border-radius:21px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;color:var(--sub);padding:3px 0;min-height:50px}
+main{max-width:760px;margin:0 auto;padding:calc(var(--hh) + 12px) max(14px,env(safe-area-inset-left)) calc(var(--dock-h) + var(--dock-b) + 28px)}
+:root{--dock-h:60px;--dock-b:max(8px,calc(var(--sab) - 14px))}
+/* v1.3 하단: 우리동 실거래 앱과 같은 구성 — 떠 있는 탭 막대(4칸) + 오른쪽 둥근 ＋(기록) 버튼, 홈 막대와의 간격은 안전 영역보다 14px 낮춤 */
+.dock{position:fixed;left:0;right:0;bottom:var(--dock-b);z-index:30;pointer-events:none;transition:transform .22s ease,opacity .22s ease}
+.dock .row{max-width:680px;margin:0 auto;padding:0 12px;display:flex;gap:10px;align-items:center}
+.tabs{flex:1;height:var(--dock-h);border-radius:30px;padding:5px;pointer-events:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:rgba(255,255,255,.88);-webkit-backdrop-filter:saturate(1.8) blur(22px);backdrop-filter:saturate(1.8) blur(22px);border:1px solid var(--line);box-shadow:0 10px 30px rgba(10,30,25,.18),0 1px 3px rgba(10,30,25,.08)}
+@media (prefers-color-scheme:dark){.tabs{background:rgba(30,42,40,.88);border-color:rgba(255,255,255,.08);box-shadow:0 10px 30px rgba(0,0,0,.5)}}
+.tabs button{border:0;background:none;border-radius:25px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;line-height:1.2;color:var(--sub);transition:background .15s,color .15s}
 .tabs button svg{width:22px;height:22px}
 .tabs button.on{color:var(--brand2);font-weight:800;background:var(--chip)}
-.tabs .plus span.p{width:42px;height:28px;border-radius:11px;background:var(--tag);color:var(--tagInk);display:grid;place-items:center}
-.tabs .plus.on{background:none}
-body.noconn .tabs,body.noconn #btnSettings{display:none}
-html.fs .top,html.fs .tabs,html.fs .ptr,html.fs .sheet,html.fs .toast,html.fs .busy{position:absolute}
+.fab{flex:none;width:var(--dock-h);height:var(--dock-h);border-radius:50%;border:0;padding:0;pointer-events:auto;background:var(--tag);color:var(--tagInk);box-shadow:0 10px 26px rgba(160,120,0,.35);display:grid;place-items:center}
+.fab svg{width:26px;height:26px}
+.fab.on{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--brand2),0 10px 26px rgba(160,120,0,.35)}
+.tabs button:active,.fab:active{transform:scale(.95)}
+body.noconn .dock,body.noconn #btnSettings{display:none}
+html.fs .top,html.fs .dock,html.fs .ptr,html.fs .sheet,html.fs .toast,html.fs .busy{position:absolute}
 html.fs main{position:absolute;top:0;left:0;right:0;bottom:0;max-width:none;margin:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:none;padding-left:max(14px,env(safe-area-inset-left),calc(50% - 366px));padding-right:max(14px,env(safe-area-inset-right),calc(50% - 366px))}
 html.fs.lock main{overflow:hidden}
-body.kb .tabs{transform:translateY(calc(100% + 40px));opacity:0;pointer-events:none}
+body.kb .dock{transform:translateY(calc(100% + 40px));opacity:0;pointer-events:none}body.kb .dock .tabs,body.kb .fab{pointer-events:none}
 .ptr{position:fixed;left:50%;top:calc(var(--hh) + 8px);z-index:25;transform:translate(-50%,-60px);opacity:0;background:var(--card);color:var(--sub);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:13px;font-weight:700;box-shadow:var(--shadow);transition:opacity .15s}
 .ptr.on{opacity:1}.ptr.busy{opacity:1;transform:translate(-50%,0)}
 h2{font-size:17px;margin:22px 4px 10px;letter-spacing:-.2px}
@@ -71,13 +77,13 @@ h2 small{font-weight:500;color:var(--sub);font-size:13px;margin-left:6px}
 .grow{flex:1}
 .hidden{display:none!important}
 </style>
-
+ 
 <header class="top">
   <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 6h13l9 9-11 11-11-11z" fill="#f6c945"/><circle cx="11" cy="12" r="2.4" fill="#17443f"/><path d="M14 19l5-5" stroke="#17443f" stroke-width="2" stroke-linecap="round"/></svg>거래수첩</div>
   <span class="usage" id="usageChip"></span>
   <button class="iconbtn" id="btnSettings" aria-label="설정과 연결 정보"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
-
+ 
 <style>
 .search{display:flex;align-items:center;gap:8px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:0 6px 0 14px;box-shadow:var(--shadow)}
 .search svg{width:20px;height:20px;color:var(--sub);flex:none}
@@ -119,15 +125,17 @@ h2 small{font-weight:500;color:var(--sub);font-size:13px;margin-left:6px}
 .empty{padding:28px 16px;text-align:center;color:var(--sub)}
 </style>
 <main id="view"><div class="empty">불러오는 중…</div></main>
-
+ 
+<div class="dock"><div class="row">
 <nav class="tabs" id="tabs">
   <button data-tab="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>홈</button>
   <button data-tab="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>목록</button>
-  <button data-tab="add" class="plus"><span class="p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>기록</button>
   <button data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>통계</button>
   <button data-tab="partners"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .8 3.2 2.6 3.6 5.2"/></svg>상대</button>
 </nav>
-
+<button class="fab" id="fab" data-tab="add" aria-label="기록 추가" title="기록 추가"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+</div></div>
+ 
 <style>
 .sheet{position:fixed;inset:0;z-index:50;background:rgba(5,15,12,.45);display:flex;align-items:flex-end;justify-content:center}
 .sheet-card{background:var(--bg);width:100%;max-width:640px;max-height:calc(100vh - var(--sat) - 14px);max-height:calc(100dvh - var(--sat) - 14px);display:flex;flex-direction:column;overflow:hidden;border-radius:20px 20px 0 0;box-shadow:0 -6px 30px rgba(0,0,0,.18);animation:up .2s ease-out;will-change:transform}
@@ -144,7 +152,7 @@ html.fs .sheet-card{max-height:calc(var(--fh) - var(--sat) - 14px)}
 .kv dt{color:var(--sub)}.kv dd{margin:0;overflow-wrap:anywhere}
 .bar{height:10px;border-radius:99px;background:var(--chip);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--brand2);border-radius:99px}
-.toast{position:fixed;left:50%;bottom:calc(var(--sab) + 84px);transform:translateX(-50%);z-index:60;background:#14201e;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;box-shadow:0 6px 24px rgba(0,0,0,.25);white-space:pre-line}
+.toast{position:fixed;left:50%;bottom:calc(var(--dock-h) + var(--dock-b) + 14px);transform:translateX(-50%);z-index:60;background:#14201e;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;box-shadow:0 6px 24px rgba(0,0,0,.25);white-space:pre-line}
 .busy{position:fixed;inset:0;z-index:70;background:rgba(5,15,12,.35);display:grid;place-items:center}
 .busy div{background:var(--card);padding:18px 22px;border-radius:16px;text-align:center;box-shadow:var(--shadow);max-width:80vw}
 .spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--brand2);margin:0 auto 8px;animation:sp 0.8s linear infinite}
@@ -154,7 +162,7 @@ html.fs .sheet-card{max-height:calc(var(--fh) - var(--sat) - 14px)}
 <div id="ptr" class="ptr">당겨서 새로고침</div>
 <div id="toast" class="toast hidden"></div>
 <div id="busy" class="busy hidden"><div><div class="spin"></div><span id="busyMsg">처리 중…</span></div></div>
-
+ 
 <style>
 .f{display:block;margin-top:12px}
 .f>span{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-bottom:5px}
@@ -204,7 +212,7 @@ textarea.i{min-height:76px;resize:vertical}
 .proofimg{width:100%;border-radius:12px;border:1px solid var(--line);display:block}
 .connect{max-width:480px;margin:30px auto;padding:20px}
 </style>
-
+ 
 <script>
 {
 /* ───────── 연결 ───────── */
@@ -214,7 +222,7 @@ function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return n
 function lsSet(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } }
 function conf() { try { return JSON.parse(lsGet(LS) || 'null'); } catch (e) { return null; } }
 function saveConf(c) { lsSet(LS, JSON.stringify(c)); if (c && c.u) lsSet(LS_LAST, c.u); }
-
+ 
 /* 붙여 넣은 글에서 웹 앱 주소·접근 키 찾기.
    QR 링크(#u=…&k=…), 대시보드 주소(…/exec?k=…), 배포 ID(AKfy…)도 받고,
    공백·보이지 않는 글자, 여러 계정 로그인 때 끼는 /u/1/ 을 지웁니다. */
@@ -246,7 +254,7 @@ function cleanKey(t) {
   const m = s.match(/(?:^|[?#&]k=)([0-9a-fA-F]{16})(?![0-9a-fA-F])/) || s.match(/^([0-9a-fA-F]{16})$/);
   return m ? m[1].toLowerCase() : s;
 }
-
+ 
 /* 요청: 기본은 POST(JSON). POST가 막힌 기기(연결 확인 때 판별)는 작은 요청을 GET으로 보냅니다. */
 const READ_ONLY = ['bootstrap', 'ping', 'lookup', 'holding', 'getDraft', 'getProof'];
 function withTimeout(ms) { const c = typeof AbortController !== 'undefined' ? new AbortController() : null; if (c) setTimeout(function () { c.abort(); }, ms); return c ? c.signal : undefined; }
@@ -284,7 +292,7 @@ function call(action, payload) {
     throw e;
   });
 }
-
+ 
 /* ───────── 상태·도구 ───────── */
 const S = { items: [], cats: [], stores: [], partners: [], settings: {}, usage: {}, today: '', tab: 'home',
   f: { q: '', status: '전체', kind: '전체', cat: '전체', sort: '최근 구매순' }, stat: '올해', form: null, draftId: '', sale: null, pq: '' };
@@ -334,7 +342,7 @@ function copy(text) {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
   function fallback() { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('복사하지 못했습니다. 길게 눌러 복사하세요.'); } t.remove(); }
 }
-
+ 
 /* ───────── 데이터 ───────── */
 function load() {
   return call('bootstrap').then(function (r) {
@@ -346,7 +354,7 @@ function load() {
 }
 function upsert(list) { list.forEach(function (x) { const i = S.items.findIndex(function (y) { return y.id === x.id; }); if (i >= 0) S.items[i] = x; else S.items.unshift(x); }); }
 function byId(id) { return S.items.filter(function (x) { return x.id === id; })[0]; }
-
+ 
 /* ───────── 화면 전환 ───────── */
 const scrollMemo = {};
 // 스크롤 주체: 홈 화면 앱(html.fs)에서는 본문(main), 그 밖에는 페이지
@@ -356,7 +364,7 @@ function scrollToY(y, smooth) { const el = scroller(); if (smooth && el.scrollTo
 function go(tab, keep) {
   if (keep) scrollMemo[S.tab] = scrollPos();
   S.tab = tab;
-  document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
+  document.querySelectorAll('#tabs button,#fab').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
   render(); scrollToY(keep ? (scrollMemo[tab] || 0) : 0);
 }
 function render() {
@@ -372,7 +380,7 @@ function row(it) {
 }
 const ICON_CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 const ICON_SEARCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
-
+ 
 /* 홈 */
 function viewHome() {
   const hold = S.items.filter(function (x) { return x.status === '보유중' || x.status === '판매중'; });
@@ -391,9 +399,9 @@ function viewHome() {
     '<div class="tile"><div class="k">이번 달 구매</div><div class="v num">' + thisM.length + '건</div><div class="s num">' + won(thisM.reduce(function (s, x) { return s + x.price + x.extraCost; }, 0)) + '원</div></div></div>' +
     '<div class="qa"><button class="btn tag" data-go="add" data-ai="1">' + ICON_CAM + '캡처·영수증으로 기록</button><button class="btn" data-go="add">직접 기록</button></div>' +
     (selling.length ? '<h2>판매 중<small>' + selling.length + '개</small></h2><div class="card list">' + selling.map(row).join('') + '</div>' : '') +
-    '<h2>최근 기록</h2>' + (recent.length ? '<div class="card list">' + recent.map(row).join('') + '</div>' : '<div class="card empty">아직 기록이 없습니다. 아래 + 기록으로 첫 물건을 적어 보세요.</div>');
+    '<h2>최근 기록</h2>' + (recent.length ? '<div class="card list">' + recent.map(row).join('') + '</div>' : '<div class="card empty">아직 기록이 없습니다. 오른쪽 아래 ＋ 버튼으로 첫 물건을 적어 보세요.</div>');
 }
-
+ 
 /* 목록·검색 */
 function filtered() {
   const f = S.f;
@@ -415,7 +423,7 @@ function viewList() {
     '<div class="sum"><span>' + list.length + '건</span><span class="num">구매가 합계 ' + won(list.reduce(function (s, x) { return s + x.price; }, 0)) + '원</span></div>' +
     (list.length ? '<div class="card list">' + list.map(row).join('') + '</div>' : '<div class="card empty">' + (f.q ? '\'' + esc(f.q) + '\' 기록이 없습니다.' : '조건에 맞는 기록이 없습니다.') + '</div>');
 }
-
+ 
 /* 기록 */
 function blankForm(kind) {
   return { id: '', kind: kind || '중고', store: '', storeOther: '', buyDate: S.today, extraCost: '', method: '', sellerId: '', sellerContact: '', place: '', orderNo: '',
@@ -553,7 +561,7 @@ async function saveForm() {
     go('home'); if (first) openItem(first.id);
   } catch (e) { fail(e); }
 }
-
+ 
 /* 통계 */
 function viewStats() {
   const yr = S.today.slice(0, 4), all = S.stat === '전체';
@@ -587,7 +595,7 @@ function viewStats() {
     '<h2>정리 후보 <small>' + (S.settings.idleDays || 365) + '일 넘게 보유</small></h2>' + (idle.length ? '<div class="card list">' + idle.map(function (x) { const e = estimate(x); return '<button class="it" data-open="' + esc(x.id) + '">' + badge(x.category) + '<div class="grow"><div class="nm">' + esc(x.name) + '</div><div class="meta">보유 ' + x.holdDays + '일 · 샀던 값 ' + won(x.price) + '원</div></div><div class="rt"><div class="small muted">팔면 약</div><div class="pr num">' + won(e.mid) + '원</div></div></button>'; }).join('') + '</div>' : '<div class="card empty">오래 보유한 물건이 없습니다.</div>') +
     (warr.length ? '<h2>보증 곧 끝남 <small>60일 이내</small></h2><div class="card list">' + warr.map(function (x) { return '<button class="it" data-open="' + esc(x.id) + '">' + badge(x.category) + '<div class="grow"><div class="nm">' + esc(x.name) + '</div><div class="meta">' + esc(x.warrantyEnd) + '까지</div></div><div class="rt pr">' + x.warrantyLeft + '일</div></button>'; }).join('') + '</div>' : '');
 }
-
+ 
 /* 거래상대 */
 function viewPartners() {
   const q = norm(S.pq);
@@ -620,7 +628,7 @@ function openPartner(i) {
     const o = e.target.closest('[data-open]'); if (o) openItem(o.dataset.open);
   };
 }
-
+ 
 /* ───────── 시트(아래에서 올라오는 창) ───────── */
 function sheet(title, body) {
   $('#sheetTitle').innerHTML = title; $('#sheetBody').innerHTML = body; $('#sheetBody').onclick = null;
@@ -628,7 +636,7 @@ function sheet(title, body) {
   document.documentElement.classList.add('lock'); $('#sheetBody').scrollTop = 0;
 }
 function closeSheet() { $('#sheet').classList.add('hidden'); document.documentElement.classList.remove('lock'); document.body.classList.remove('kb'); }
-
+ 
 function openItem(id) {
   const it = byId(id); if (!it) return;
   const sold = it.status === '판매완료';
@@ -769,14 +777,14 @@ function openSettings() {
     if (e.target.id === 'unlink' && confirmSafe('이 기기에 저장된 접근 키를 지울까요? 웹 앱 주소는 다시 연결할 때 쓰도록 남겨 둡니다.')) { const c = conf(); if (c) lsSet(LS_LAST, c.u); lsSet(LS, null); location.reload(); }
   };
 }
-
+ 
 /* ───────── 화면 틀 ───────── */
 // 머리글 높이를 재서 본문 위 여백에 씁니다(사용량 글이 길어져도 본문이 가려지지 않게).
 const TOP = document.querySelector('.top');
 function syncHeader() { document.documentElement.style.setProperty('--hh', TOP.offsetHeight + 'px'); }
 syncHeader();
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(syncHeader).observe(TOP); else window.addEventListener('resize', syncHeader);
-
+ 
 // 아래 창: 위쪽 손잡이·제목 줄을 아래로 끌면 닫힘
 (function () {
   const top = $('#sheetTop'), card = $('#sheetCard'); let y0 = null, dy = 0;
@@ -787,7 +795,7 @@ if (typeof ResizeObserver !== 'undefined') new ResizeObserver(syncHeader).observ
     if (dy > 90) { card.style.transform = 'translateY(100%)'; setTimeout(closeSheet, 170); } else card.style.transform = '';
   });
 })();
-
+ 
 // 당겨서 새로고침(맨 위에서 아래로 당겼다 놓기)
 (function () {
   const ptr = $('#ptr'); let y0 = null, d = 0;
@@ -807,11 +815,11 @@ if (typeof ResizeObserver !== 'undefined') new ResizeObserver(syncHeader).observ
     load().catch(fail).then(function () { ptr.classList.remove('busy'); });
   });
 })();
-
+ 
 // 키보드가 올라오면 탭 막대를 잠깐 숨깁니다.
 document.addEventListener('focusin', function (e) { if (e.target.matches('input:not([type=file]):not([type=date]),textarea')) document.body.classList.add('kb'); });
 document.addEventListener('focusout', function () { setTimeout(function () { const a = document.activeElement; if (!a || !a.matches('input,textarea')) { document.body.classList.remove('kb'); setTimeout(healFit, 60); } }, 80); });
-
+ 
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function standalone() { return window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
 function screenInfo() {
@@ -823,7 +831,7 @@ function screenInfo() {
   const vv = window.visualViewport;
   return { et: et, eb: eb, at: Math.min(et, 64), ab: Math.min(eb, 34), w: innerWidth, h: innerHeight, vh: vv ? Math.round(vv.height) : innerHeight, app: standalone(), fs: document.documentElement.classList.contains('fs'), fh: FIT.h, est: FIT.est };
 }
-
+ 
 /* 홈 화면 앱 화면 맞추기 (v1.2, 우리동·가계부와 같은 방식)
  *  1) 실행 직후 안전 영역(상태 막대·홈 막대) 값이 0으로 나오면 기기 크기로 짐작해 채웁니다(다이내믹 아일랜드 59 · 노치 47 · 홈 버튼 20, 아래 34).
  *  2) 창 높이가 짧게 잡혀도 html·body를 실제 화면 높이(screen)로 고정해 탭 막대를 늘 화면 맨 아래에 붙입니다.
@@ -864,9 +872,9 @@ fit();
 ['resize', 'orientationchange', 'pageshow'].forEach(function (ev) { window.addEventListener(ev, function () { setTimeout(fit, 80); }); });
 if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { setTimeout(fit, 80); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(healFit, 80); });
-
+ 
 /* ───────── 이벤트 ───────── */
-document.getElementById('tabs').addEventListener('click', function (e) {
+document.querySelector('.dock').addEventListener('click', function (e) {
   const b = e.target.closest('button[data-tab]'); if (!b) return;
   if (b.dataset.tab === S.tab) { scrollToY(0, true); return; }
   if (b.dataset.tab === 'add' && S.form && S.form.id) { S.form = null; }
@@ -912,7 +920,7 @@ V.addEventListener('change', function (e) {
   else if (t.dataset && t.dataset.k === 'store') { S.form.store = t.value; render(); }
   else if (t.dataset && t.dataset.k === 'buyDate') { S.form.buyDate = t.value; }
 });
-
+ 
 /* ───────── 시작 ───────── */
 const NET_HELP = '웹 앱에 닿지 못했어요(Failed to fetch). 대부분 주소 문제예요.\n' +
   '① PC의 Apps Script › 배포 › 배포 관리에서 웹 앱 URL(…/macros/s/…/exec)을 다시 복사\n' +
@@ -997,3 +1005,4 @@ window.__georae = { S: S, go: go, openItem: openItem, openResale: openResale, op
 </script>
 </body>
 </html>
+ 
