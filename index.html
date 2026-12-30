@@ -8,6 +8,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="거래수첩">
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -15,7 +17,7 @@
 <style>
 /* 거래수첩 화면 — Apps Script 대시보드와 GitHub Pages 웹앱이 같은 코드를 씁니다.
    색: 짙은 청록(장부) + 가격표 노랑 + 손해 코랄, 글꼴: 시스템 한글 글꼴
-   v1.1 화면 틀(가계부와 같은 방식), v1.2 홈 화면 앱은 화면 높이 고정+본문만 스크롤, v1.3 하단은 탭 막대+오른쪽 ＋ 버튼(우리동과 같은 구성), v1.4 입력·선택·날짜 칸 높이·폭 통일, v1.5 보증서랍(하단 '보증' 탭)·A/S 정보: 머리글 고정, 떠 있는 탭 막대, 아래 창은 실제 보이는 높이(dvh) 안에서만.
+   v1.1 화면 틀(가계부와 같은 방식), v1.2 홈 화면 앱은 화면 높이 고정+본문만 스크롤, v1.3 하단은 탭 막대+오른쪽 ＋ 버튼(우리동과 같은 구성), v1.4 입력·선택·날짜 칸 높이·폭 통일, v1.5 보증서랍(하단 '보증' 탭)·A/S 정보, v1.6 지난 화면 먼저 표시: 머리글 고정, 떠 있는 탭 막대, 아래 창은 실제 보이는 높이(dvh) 안에서만.
    iOS 26 이후 홈 화면 웹 앱이 아래 안전 영역을 실제(34pt)보다 크게 알려 주는 일이 있어 위 64px·아래 34px로 자릅니다. */
 :root{--sat:min(env(safe-area-inset-top,0px),64px);--sab:min(env(safe-area-inset-bottom,0px),34px);--hh:calc(var(--sat) + 58px);--bg:#f3f5f3;--card:#fff;--ink:#14201e;--sub:#5d6b68;--line:#dfe5e2;--brand:#17443f;--brand2:#235f57;--tag:#f6c945;--tagInk:#3a2c00;--good:#1f8a55;--bad:#d2462b;--chip:#e8eeec;--shadow:0 1px 2px rgba(10,30,25,.06),0 4px 14px rgba(10,30,25,.05)}
 @media (prefers-color-scheme:dark){:root{--bg:#0d1514;--card:#16201e;--ink:#e6eeeb;--sub:#94a5a1;--line:#263331;--brand:#7cc7b8;--brand2:#9fd8cb;--tag:#f2c94c;--tagInk:#2b2100;--good:#4cc485;--bad:#ff7a5c;--chip:#1f2b29;--shadow:none}}
@@ -298,6 +300,20 @@ function httpErr(st) { const e = new Error('서버 응답 ' + st); e.http = st; 
 function isNet(e) { return !!e && !e.server && (!!e.html || !!e.http || e.name === 'TypeError' || e.name === 'AbortError' || /fetch|load failed|network/i.test(e.message || '')); }
 function call(action, payload) {
   payload = payload || {};
+  if (EDITS.indexOf(action) < 0) return send(action, payload);
+  // v1.6 아직 지난 화면이면 최신 기록을 받은 뒤 저장. 고치려던 것이 그사이 다른 기기에서 바뀌었으면 덮어쓰지 않음
+  if (STALE) {
+    const was = sigOf(S, payload);
+    busy(true, '최신 기록을 확인하고 저장하는 중…');
+    return (LOADING || load()).then(function () {
+      if (STALE) throw new Error('연결이 안 돼 저장하지 않았어요. 잠시 뒤 다시 눌러 주세요.');
+      if (sigOf(S, payload) !== was) throw new Error(CHANGED);
+      return call(action, payload);
+    });
+  }
+  return send(action, payload).then(function (r) { WSEQ++; setTimeout(snapSave, 300); return r; });
+}
+function send(action, payload) {
   if (GAS) return new Promise(function (res, rej) {
     google.script.run.withSuccessHandler(function (r) { r && r.ok ? res(r) : rej(new Error(r ? r.error : '응답이 없습니다.')); })
       .withFailureHandler(function (e) { rej(e instanceof Error ? e : new Error(String(e))); }).api(window.GAS_KEY, action, payload);
@@ -365,13 +381,79 @@ function copy(text) {
 }
 
 /* ───────── 데이터 ───────── */
+/* 지난 화면 먼저 보여 주기 (v1.6): 마지막으로 받은 기록을 이 기기에 저장해 두고 먼저 그린 뒤 최신 값으로 바꿉니다. */
+const EDITS = ['saveItem', 'sellItem', 'setStatus', 'deleteItem', 'savePartner'];
+const SNAP = 'georae.snap', CHANGED = '다른 기기에서 바뀐 내용이 있어 저장하지 않았어요. 새 내용을 보고 다시 해 주세요.';
+let STALE = false, FAILED = false, FRESH_AT = 0, LAST = null, LOADING = null, LSEQ = 0, WSEQ = 0;
+const TIMES = {};
+function mark(k) { if (TIMES[k] === undefined) TIMES[k] = Math.round(performance.now()); if (TIMES.shown === undefined) TIMES.shown = TIMES[k]; }
+function connId() { const c = conf(); let v = 0; const u = c ? c.u + '|' + c.k : ''; for (let i = 0; i < u.length; i++) v = (v * 31 + u.charCodeAt(i)) >>> 0; return v.toString(36); }
+function snapDrop() { lsSet(SNAP, null); }
+function snapSave() {
+  if (GAS || !LAST || STALE || !conf()) return;
+  const d = { items: S.items, cats: S.cats, stores: S.stores, partners: S.partners, settings: S.settings, usage: S.usage, today: S.today };
+  try { localStorage.setItem(SNAP, JSON.stringify({ v: 1, k: connId(), at: FRESH_AT, d: d })); } catch (e) { snapDrop(); }
+}
+function snapShow() {                                  // 저장해 둔 화면이 있으면 그리고 true
+  if (GAS) return false;
+  try {
+    const s = JSON.parse(lsGet(SNAP) || 'null');
+    if (!s || s.v !== 1 || s.k !== connId() || !Array.isArray(s.d.items)) { if (s) snapDrop(); return false; }
+    const n = days(s.d.today, today());                // 그사이 지난 날만큼 보유일·보증 남은 날을 옮김
+    s.d.items.forEach(function (x) { if (typeof x.warrantyLeft === 'number') x.warrantyLeft -= n; if (typeof x.holdDays === 'number' && (x.status === '보유중' || x.status === '판매중')) x.holdDays += n; });
+    s.d.today = today(); STALE = true; FRESH_AT = s.at; apply(s.d); render(); mark('shown'); return true;
+  } catch (e) { STALE = false; LAST = null; S.items = []; S.today = ''; snapDrop(); $('#view').innerHTML = '<div class="card empty">불러오는 중…</div>'; return false; }
+}
+function apply(r) {
+  document.body.classList.remove('noconn');
+  LAST = r; S.items = r.items; S.cats = r.cats; S.stores = r.stores; S.partners = r.partners; S.settings = r.settings; S.usage = r.usage; S.today = r.today || today();
+  chip();
+}
+function chip() {
+  if (!LAST) return;
+  const t = new Date(FRESH_AT), p2 = function (n) { return String(n).padStart(2, '0'); };
+  $('#usageChip').textContent = STALE ? (t.toDateString() === new Date().toDateString() ? '' : (t.getMonth() + 1) + '/' + t.getDate() + ' ') + p2(t.getHours()) + ':' + p2(t.getMinutes()) + (FAILED ? ' 기준 · 연결 안 됨' : ' 기준 · 새로 확인 중…')
+    : S.settings.ai ? 'AI ' + S.usage.calls + '/' + S.usage.limit + '회 · 약 ' + won(S.usage.krw) + '원' : '';
+}
+/* 저장하려는 물건·상대의 지금 내용(날마다 바뀌는 계산 값은 뺌) */
+function plain(x) { const o = Object.assign({}, x); delete o.holdDays; delete o.warrantyLeft; return JSON.stringify(o); }
+function sigOf(d, p) {
+  const ids = [p.id].concat((p.items || [p.item || {}]).map(function (x) { return x.id; })).filter(Boolean);
+  return d.items.filter(function (x) { return ids.indexOf(x.id) >= 0; }).map(plain).concat(d.partners.filter(function (x) { return p.partnerId && x.partnerId === p.partnerId && x.platform === p.platform; }).map(plain)).join();
+}
+function changedFrom(a, b) {                           // 지난 화면과 최신 기록에서 달라진 물건 id
+  const m = {}; b.items.forEach(function (x) { m[x.id] = plain(x); });
+  return a.items.filter(function (x) { return m[x.id] !== plain(x); }).map(function (x) { return x.id; });
+}
 function load() {
-  return call('bootstrap').then(function (r) {
-    document.body.classList.remove('noconn');
-    S.items = r.items; S.cats = r.cats; S.stores = r.stores; S.partners = r.partners; S.settings = r.settings; S.usage = r.usage; S.today = r.today || today();
-    $('#usageChip').textContent = S.settings.ai ? 'AI ' + r.usage.calls + '/' + r.usage.limit + '회 · 약 ' + won(r.usage.krw) + '원' : '';
-    render();
-  });
+  const my = ++LSEQ, w = WSEQ;
+  FAILED = false; chip();
+  const p = send('bootstrap', {}).then(function (r) {
+    if (my !== LSEQ) return LOADING;
+    if (w !== WSEQ) return load();                     // 그사이 저장했으면 저장 전에 만든 응답은 버리고 다시 받음
+    const old = STALE ? { items: S.items, partners: S.partners } : null;
+    STALE = FAILED = false; FRESH_AT = Date.now(); apply(r); snapSave(); mark('fresh');
+    if (!old) { render(); return; }
+    const ch = changedFrom(old, r);
+    const moved = S.sheetId === '@partner' ? JSON.stringify(old.partners) !== JSON.stringify(r.partners) : ch.indexOf(S.sheetId) >= 0;
+    if (moved && !$('#sheet').classList.contains('hidden')) { closeSheet(); toast('다른 기기에서 바뀐 내용이 있어 새로 표시했어요.'); }
+    if (S.form && S.form.id && ch.indexOf(S.form.id) >= 0) { S.form = null; toast('다른 기기에서 바뀐 내용이 있어요. 다시 열어 고쳐 주세요.'); if (S.tab === 'add') { go('list'); return; } }
+    if (S.tab !== 'add') redraw();                     // 기록하던 칸은 다시 그리지 않음
+  }).catch(function (e) {
+    if (my !== LSEQ) return;
+    if (LAST && !GAS) { STALE = true; FAILED = true; chip(); }
+    throw e;
+  }).finally(function () { if (my === LSEQ) LOADING = null; });
+  return (LOADING = p);
+}
+/* 다시 그려도 찾기 칸에 쓰던 글과 보던 위치는 남김 */
+function redraw() {
+  const a = document.activeElement, id = a && a.id && $('#view').contains(a) ? a.id : '', y = scrollPos();
+  const keep = Array.prototype.map.call($('#view').querySelectorAll('input[id]'), function (i) { return [i.id, i.value]; });
+  render();
+  keep.forEach(function (k) { const i = document.getElementById(k[0]); if (i) i.value = k[1]; });
+  if (id && document.getElementById(id)) document.getElementById(id).focus({ preventScroll: true });
+  scrollToY(y);
 }
 function upsert(list) { list.forEach(function (x) { const i = S.items.findIndex(function (y) { return y.id === x.id; }); if (i >= 0) S.items[i] = x; else S.items.unshift(x); }); }
 function byId(id) { return S.items.filter(function (x) { return x.id === id; })[0]; }
@@ -662,7 +744,7 @@ function warrantyBtns() {
   return '<div class="row" style="margin-top:8px;gap:6px"><span class="small muted">산 날부터</span>' + [['12', '1년'], ['24', '2년'], ['36', '3년'], ['0', '없음']].map(function (x) { return '<button class="btn ghost small" style="padding:8px 10px" type="button" data-warr="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
 }
 function openWarranty(id) {
-  const it = byId(id); if (!it) return;
+  const it = byId(id); if (!it) return; S.sheetId = id;
   const left = it.warrantyLeft, has = !!it.warrantyEnd;
   let file = null;
   sheet('보증·A/S · ' + esc(it.name),
@@ -709,6 +791,7 @@ function viewPartners() {
     }).join('') + '</div>' : '<div class="card empty">거래상대가 없습니다. 중고 기록에 상대 아이디를 넣으면 자동으로 모입니다.</div>');
 }
 function openPartner(i) {
+  S.sheetId = '@partner';
   const p = S.partners[i];
   const deals = S.items.filter(function (x) { return (x.sellerId === p.partnerId && x.store === p.platform) || (x.buyerId === p.partnerId && x.soldStore === p.platform); });
   sheet(esc(p.partnerId) + ' <span class="muted small">' + esc(p.platform) + '</span>',
@@ -739,7 +822,7 @@ function sheet(title, body) {
 function closeSheet() { $('#sheet').classList.add('hidden'); document.documentElement.classList.remove('lock'); document.body.classList.remove('kb'); }
 
 function openItem(id) {
-  const it = byId(id); if (!it) return;
+  const it = byId(id); if (!it) return; S.sheetId = id;
   const sold = it.status === '판매완료';
   const same = search(S.items.filter(function (x) { return x.id !== it.id; }), it.model || it.name).slice(0, 4);
   const e = estimate(it);
@@ -795,6 +878,7 @@ function openProof(it, i, target, back) {
   }).catch(fail);
 }
 function openSell(it, pre) {
+  S.sheetId = it.id;
   pre = pre || {};
   const stores = S.stores.filter(function (s) { return s.type !== '신품'; });
   sheet('판매 처리 · ' + esc(it.name),
@@ -821,6 +905,7 @@ function openSell(it, pre) {
   };
 }
 function openResale(it) {
+  S.sheetId = it.id;
   const e = estimate(it);
   const similar = search(S.items.filter(function (x) { return x.id !== it.id && x.status === '판매완료'; }), it.model || it.name).slice(0, 3);
   const st = S.settings;
@@ -879,7 +964,7 @@ function openSettings() {
     '<button class="btn block" id="reload" style="margin-top:12px">새로 불러오기</button>' + (!GAS ? '<button class="btn block danger" id="unlink" style="margin-top:8px">이 기기 연결 해제</button>' : ''));
   $('#sheetBody').onclick = function (e) {
     if (e.target.id === 'reload') { closeSheet(); busy(true, '불러오는 중…'); load().then(function () { busy(false); }).catch(fail); }
-    if (e.target.id === 'unlink' && confirmSafe('이 기기에 저장된 접근 키를 지울까요? 웹 앱 주소는 다시 연결할 때 쓰도록 남겨 둡니다.')) { const c = conf(); if (c) lsSet(LS_LAST, c.u); lsSet(LS, null); location.reload(); }
+    if (e.target.id === 'unlink' && confirmSafe('이 기기에 저장된 접근 키를 지울까요? 웹 앱 주소는 다시 연결할 때 쓰도록 남겨 둡니다.')) { const c = conf(); if (c) lsSet(LS_LAST, c.u); lsSet(LS, null); snapDrop(); location.reload(); }
   };
 }
 
@@ -1088,16 +1173,25 @@ function showConnect(msg, pre) {
 }
 function start() {
   if (!GAS && !conf()) { showConnect(); return; }
-  load().then(function () {
+  const first = load(), shown = snapShow();            // 먼저 요청해 두고, 지난 화면이 있으면 그동안 보여 줌
+  first.then(function () {
     const dm = location.hash.match(/draft=([A-Za-z0-9_]+)/);
     if (dm) { history.replaceState(null, '', location.pathname); busy(true, '초안을 불러오는 중…'); call('getDraft', { draftId: dm[1] }).then(function (r) { busy(false); applyDraft(r); }).catch(fail); }
   }).catch(function (e) {
     if (GAS) { $('#view').innerHTML = '<div class="card empty">' + esc(e.message) + '</div>'; return; }
+    if (shown && !(e.server && /접근 키/.test(e.message))) { FAILED = true; chip(); if (e.server) toast(e.message); return; }
+    snapDrop(); LAST = null; STALE = false; $('#usageChip').textContent = '';
     const c = conf() || {};
     if (isNet(e)) showConnect(NET_HELP, { u: c.u, k: c.k, failed: true });
     else showConnect('연결하지 못했어요: ' + e.message, { u: c.u, k: c.k });
   });
 }
+window.addEventListener('online', function () { if (FAILED) load().catch(function () { }); });
+$('#usageChip').addEventListener('click', function () { if (FAILED) load().catch(fail); });
+(function () {                                         // 앱 이름을 세 번 누르면 여는 데 걸린 시간
+  let n = 0, t; const sec = function (v) { return v === undefined ? '-' : (v / 1000).toFixed(1) + '초'; };
+  $('.brand').addEventListener('click', function () { clearTimeout(t); t = setTimeout(function () { n = 0; }, 900); if (++n >= 3) { n = 0; toast('화면이 보인 시간 ' + sec(TIMES.shown) + ' · 최신 기록까지 ' + sec(TIMES.fresh)); } });
+})();
 (function () {
   const h = location.hash;
   if (/[#&]u=/.test(h)) {
